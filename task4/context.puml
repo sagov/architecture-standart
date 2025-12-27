@@ -1,0 +1,18 @@
+@startuml Диаграмма контекста C4: "Система кол центра банка"
+!include <C4/C4_Context>
+
+title Диаграмма контекста системы "Система кол центра банка""
+
+Person(user, "Сотрудник", "Сотрудник кол центра")
+
+System(client, "Веб клиент системы кол центра", "")
+
+System(call_centre, "Система кол центра", "")
+
+
+' Связи
+Rel(user, client, "Получает доступ к актуальным ставкам", "HTTPS")
+Rel(client, call_centre, "REST API", "HTTPS")
+
+
+@enduml
