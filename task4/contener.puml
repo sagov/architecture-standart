@@ -1,0 +1,40 @@
+@startuml
+!include <C4/C4_Container>
+
+title Диаграмма контейнеров системы "Кол-центр банка"
+
+Person(user, "Сотрудник кол-центра", "Работает в веб-интерфейсе системы")
+
+System_Boundary(bank_boundary, "") {
+
+    System_Boundary(call_centre, "Система кол центра банка"){
+        Container(web_app, "веб клиент кол центра", "", "Предоставляет интерфейс для сотрудников кол-центра")
+        Container(call_centre_api, "Кол центр API", "ASP.NET Core Web API", "Основная бизнес-логика системы")
+        ContainerDb(database, "База данных", "Microsoft SQL Server", "Хранение данных кол-центра")
+    }
+
+    System_Boundary(abc_boundary, "АБС") {
+        Container(abs_service, "Сервис АБС", "Автоматизированная банковская система")
+        ContainerDb(abs_service_db, "База данных", "Oracle", "Хранение данных AБC")
+
+    }
+}
+
+System_Ext(partner_call_centre, "Партнерский кол-центр", "Внешняя система партнера")
+System_Ext(sftp_server, "SFTP сервер партнера", "Сервер для обмена файлами")
+
+' Внутренние связи
+Rel(user, web_app, "Работает через", "HTTPS")
+Rel(web_app, call_centre_api, "Отправляет запросы", "HTTPS")
+
+Rel(abs_service, abs_service_db, "Читает/записывает данные", "JDBC")
+Rel(call_centre_api, database, "Читает/записывает данные", "ADO.NET/Entity Framework")
+
+Rel(abs_service, call_centre_api, "Запрашивает актуальные ставки 1 раз в день через джоб", "HTTP")
+Rel(abs_service, sftp_server, "Загружает сформированные файлы", "SFTP")
+
+
+Rel(sftp_server, partner_call_centre, "Предоставляет доступ к файлам", "SFTP (читает файлы)")
+
+
+@enduml

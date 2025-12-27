@@ -1,0 +1,65 @@
+@startuml Диаграмма контейнеров C4: Бэкенд-система
+!include <C4/C4_Container>
+
+title Диаграмма контейнеров бэкенд-системы
+
+' === Внешние сущности ===
+System_Ext(site, "Сайт предложений, Интернет банк", "Веб-приложение, клиент бэкенда")
+Person(guest, "Пользователь", "Конечный пользователь")
+
+' === Система (Software System) ===
+System_Boundary(backend, "Бэкенд-система") {
+
+    ' === Контейнеры ===
+    System_Boundary(gateway_Boundary,""){
+        Container(gateway, "API Gateway", "Java/Spring Cloud Gateway", "Принимает и маршрутизирует все входящие HTTP-запросы, обеспечивает CORS, аутентификацию, rate limiting")
+        ContainerDb(gateway_db, "Кеш гетвея", "Redis", "Кеширует данные из сервиса АБС")
+    }
+
+    System_Boundary(applications,""){
+        Container(service_applications, "Сервис заявок", "Java/Spring Boot", "Обрабатывает заявки от гостей, управляет их жизненным циклом")
+        ContainerDb(db_applications, "База данных заявок", "PostgreSQL", "Хранит заявки, их статусы, историю изменений")
+    }
+
+    Container(kafka, "Брокер сообщений", "Apache Kafka", "Обеспечивает асинхронную коммуникацию между сервисами через события")
+
+    System_Boundary(abs,""){
+        Container(service_abs, "АБС (Автоматизированная банковская система)", "Java/Spring Boot", "Обрабатывает аналитические данные, формирует отчеты, расчеты, отправляет уведомления")
+        ContainerDb(db_abs, "База данных АБС", "Oracle", "Хранит аналитические данные, отчеты, исторические сведения")
+    }
+
+    Container(sms_gateway, "SMS Gateway", "Java/Spring Boot", "SMS шлюз")
+}
+
+System_Ext(sms_provider, "SMS-провайдер", "Внешний сервис отправки SMS", "Внешняя система")
+
+
+' === Связи между внешними сущностями и системой ===
+Rel(guest, site, "Просматривает и оставляет заявки через", "HTTP/HTTPS")
+Rel(site, gateway, "Отправляет API-запросы через", "REST API\n(HTTPS)")
+
+' === Связи внутри системы ===
+' Gateway -> Сервисы
+
+Rel(gateway, service_applications, "Маршрутизирует запросы на", "HTTP/REST")
+Rel(gateway, gateway_db, "Читает и записывает данные", "")
+Rel(gateway, service_abs, "Маршрутизирует запросы, аторизация пользователей", "HTTP/REST")
+
+' Сервисы -> БД
+Rel(service_applications, db_applications, "Читает и записывает данные в", "JDBC")
+Rel(service_abs, db_abs, "Читает и записывает данные в", "JDBC")
+
+' Асинхронные связи через Kafka
+Rel(service_applications, kafka, "Публикует события о заявках в", "Kafka Producer")
+Rel(kafka, service_abs, "Доставляет события для аналитики в", "Kafka Consumer")
+
+' SMS-интеграция
+Rel(service_abs, sms_gateway, "Отправляет запрос на отправку SMS через", "HTTP/REST или\nAsync Message")
+Rel(sms_gateway, sms_provider, "Отправляет SMS через API провайдера", "REST API/HTTPS\n(JSON/XML)")
+
+
+
+' Обратная связь от SMS Gateway
+Rel(sms_provider, sms_gateway, "Отправляет статусы доставки через", "Webhook Callback\n(HTTP)")
+
+@enduml
